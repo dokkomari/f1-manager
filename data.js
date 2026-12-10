@@ -16,8 +16,17 @@ window.F1_DATA = {
     { key: "diffuser", name: "디퓨저", cost: 4.3, days: 11, downstream: ["rear_wing"] },
     { key: "rear_wing", name: "리어 윙", cost: 3.7, days: 10, downstream: [] }
   ],
+  UPGRADES: {
+    power: { name: "엔진 출력", cost: 5.2, days: 10, effect: "최고속도 +0.8%p" },
+    eff: { name: "연소 효율", cost: 4.5, days: 9, effect: "연료 효율 계수 +0.015" },
+    cool: { name: "라디에이터 코어", cost: 4.3, days: 9, effect: "엔진 냉각 계수 +0.020" },
+    louvre: { name: "엔진 커버 루버", cost: 3.6, days: 7, effect: "냉각 +0.025 / 직선 속도 −0.2%p" },
+    duct: { name: "냉각 덕트 최적화", cost: 4.8, days: 8, effect: "냉각 +0.012 / 직선 속도 +0.2%p" },
+    brake: { name: "브레이크 패키지", cost: 4.6, days: 9, effect: "제동 감속 +1.25 m/s²" }
+  },
   CIRCUITS: {
     suzuka: {
+      lengthM: 5807,
       name: "스즈카 서킷", laps: 26, pitIn: 0.88, pitOut: 0.14, cornerDemand: 0.72,
       pts: [
         [-380, 90, 17.5], [-160, 85, 17.0], [-40, 55, 13.0], [40, -10, 13.0], [120, -65, 11.5],
@@ -26,6 +35,7 @@ window.F1_DATA = {
       ]
     },
     spa: {
+      lengthM: 7004,
       name: "스파-프랑코르샹", laps: 22, pitIn: 0.86, pitOut: 0.15, cornerDemand: 0.62,
       pts: [
         [-360, 120, 18.0], [-250, 150, 11.5], [-180, 60, 13.0], [-120, -130, 18.5], [80, -150, 18.5],
@@ -34,6 +44,7 @@ window.F1_DATA = {
       ]
     },
     monza: {
+      lengthM: 5793,
       name: "몬자 서킷", laps: 28, pitIn: 0.87, pitOut: 0.15, cornerDemand: 0.36,
       pts: [
         [-380, -130, 18.5], [-80, -130, 18.5], [210, -130, 17.5], [330, -90, 10.0], [355, 40, 16.5],
@@ -41,6 +52,7 @@ window.F1_DATA = {
       ]
     },
     monaco: {
+      lengthM: 3337,
       name: "몬테카를로 시가지", laps: 32, pitIn: 0.89, pitOut: 0.12, cornerDemand: 0.84,
       pts: [
         [-310, 90, 13.0], [-260, -40, 9.5], [-140, -140, 10.0], [30, -150, 11.0], [190, -100, 9.0],
