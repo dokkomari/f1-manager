@@ -33,13 +33,11 @@ window.F1_SIM = (function () {
       const dx = nxt.x - cur.x, dy = nxt.y - cur.y, len = Math.hypot(dx, dy) || 1;
       cur.tx = dx / len; cur.ty = dy / len; cur.nx = -cur.ty; cur.ny = cur.tx;
     }
-    // True geometric spline curvature kappa = |dT/ds|
     for (let i = 0; i < samples.length; i++) {
       const prev = samples[(i - 2 + samples.length) % samples.length];
       const next = samples[(i + 2) % samples.length];
       const ds = Math.max(1, (4 / samples.length) * totalLen);
-      const dtx = next.tx - prev.tx, dty = next.ty - prev.ty;
-      samples[i].kappa = Math.hypot(dtx, dty) / ds;
+      samples[i].kappa = Math.hypot(next.tx - prev.tx, next.ty - prev.ty) / ds;
     }
     return { ...cfg, key, samples, totalLen };
   }
@@ -50,12 +48,21 @@ window.F1_SIM = (function () {
     return track.samples[idx];
   }
 
+  function makeTyrePool() {
+    const sets = [];
+    for (let i = 1; i <= 6; i++) sets.push({ id: `S${i}`, cmp: "S", life: 1.0, used: false });
+    for (let i = 1; i <= 4; i++) sets.push({ id: `M${i}`, cmp: "M", life: 1.0, used: false });
+    for (let i = 1; i <= 3; i++) sets.push({ id: `H${i}`, cmp: "H", life: 1.0, used: false });
+    return sets;
+  }
+
   function buildInitialState() {
     const teams = D.TEAMS_RAW.map(t => ({
       id: t[0], name: t[1], color: t[2], engine: t[3], budgetM: t[4],
       chassis: { straight: t[5], cornering: t[6], drivability: t[7], cooling: 0 },
       facilities: { aero: 3, factory: 3, pit: 3 },
       engineUpgrades: { power: 0, eff: 0, cool: 0 },
+      airSupply: { front_wing: 100, front_tyre: 45, intake: 45, sidepod: 55, floor: 50, shark_fin: 35, diffuser: 45, rear_wing: 40 },
       points: 0
     }));
     const drivers = D.DRIVERS_RAW.map(d => ({
@@ -64,15 +71,21 @@ window.F1_SIM = (function () {
       tireMgmt: d[7] / 100, reaction: d[8] / 100, defense: d[9] / 100,
       perfBias: d[10] / 100, points: 0
     }));
+    const tyrePools = {};
+    drivers.forEach(d => { tyrePools[d.code] = makeTyrePool(); });
+
     return {
       screen: "title",
+      seasonNumber: 1,
       myTeamId: "fer",
       teams,
       drivers,
+      tyrePools,
+      selectedStartTyres: {},
       roundIndex: 0,
       dayNumber: 1,
       daysUntilGp: D.CALENDAR[0].gap,
-      hqLogs: [],
+      hqLogs: [{ day: 1, text: "2026 시즌 개막. 프론트→후방 공기 라우팅과 개발 시스템을 활용해 차량을 끌어올리세요." }],
       devQueue: [],
       practiceDone: 0,
       practiceConf: 0.25,
@@ -82,6 +95,7 @@ window.F1_SIM = (function () {
       cars: [],
       logs: [],
       raceTime: 0,
+      startLightsTimer: 0,
       flag: "GREEN",
       flagTimer: 0,
       scLapsLeft: 0,
@@ -89,11 +103,90 @@ window.F1_SIM = (function () {
       paused: false,
       speedMult: 1,
       selectedCarId: 0,
-      followCam: true,
       camZoom: 2.8,
       camX: null,
       camY: null
     };
+  }
+
+  function queuePartBuild(state, partKey, allocMap, rush) {
+    const team = state.teams.find(t => t.id === state.myTeamId);
+    const spec = D.PARTS.find(p => p.key === partKey);
+    if (!team || !spec) return { ok: false, msg: "파츠 정보를 찾을 수 없습니다." };
+    const days = rush ? Math.max(4, Math.round(spec.days * 0.65)) : spec.days;
+    const cost = Number((spec.cost * (rush ? 1.4 : 1.0)).toFixed(1));
+    if (team.budgetM < cost) return { ok: false, msg: `예산 부족 (필요 $${cost.toFixed(1)}M)` };
+    if (state.devQueue.some(q => q.partKey === partKey)) return { ok: false, msg: "이미 개발 중인 파츠입니다." };
+
+    team.budgetM = Number((team.budgetM - cost).toFixed(1));
+    state.devQueue.push({
+      partKey, partName: spec.name,
+      alloc: { ...allocMap },
+      totalDays: days, daysLeft: days, cost
+    });
+    state.hqLogs.unshift({ day: state.dayNumber, text: `[개발 착수] ${spec.name} (${days}일 소요, 비용 $${cost.toFixed(1)}M)` });
+    return { ok: true, msg: `${spec.name} 개발을 시작했습니다.` };
+  }
+
+  function advanceDay(state) {
+    state.dayNumber += 1;
+    if (state.daysUntilGp > 0) state.daysUntilGp -= 1;
+
+    const myTeam = state.teams.find(t => t.id === state.myTeamId);
+    const nextQueue = [];
+    for (const proj of state.devQueue) {
+      proj.daysLeft -= 1;
+      if (proj.daysLeft <= 0) {
+        const spec = D.PARTS.find(p => p.key === proj.partKey);
+        const incoming = myTeam.airSupply[proj.partKey] ?? 50;
+        const skillFactor = (myTeam.facilities.aero + myTeam.facilities.factory) / 10; // 0.2..1.0
+        // Enchantment-style RNG + automatic vortex generation (vortex is never a user slider)
+        const baseVortex = 14 - skillFactor * 7;
+        const rngJitter = (Math.random() - 0.35) * (10 - skillFactor * 5);
+        const vortexPct = Math.max(3, Math.min(35, Math.round(baseVortex + rngJitter)));
+
+        const usableAir = Math.max(0, (incoming / 100) * (1 - vortexPct / 100));
+        const localShare = (proj.alloc.local || 0) / 100;
+        const aeroGain = usableAir * localShare * 0.022;
+
+        myTeam.chassis.cornering = Math.min(1.06, Number((myTeam.chassis.cornering + aeroGain * 0.65).toFixed(4)));
+        myTeam.chassis.straight = Math.min(1.06, Number((myTeam.chassis.straight + aeroGain * 0.45).toFixed(4)));
+        myTeam.chassis.drivability = Math.min(1.02, Number((myTeam.chassis.drivability + usableAir * 0.012).toFixed(4)));
+
+        // Pass downstream airflow; 0% supply starves downstream parts
+        for (const dst of spec.downstream) {
+          const sentPct = proj.alloc[dst] || 0;
+          if (sentPct <= 0) {
+            myTeam.airSupply[dst] = 0;
+          } else {
+            const devVariance = (1 - skillFactor * 0.45) * (Math.random() - 0.5) * 20;
+            const actualPct = Math.max(0, Math.min(100, Math.round(sentPct * usableAir + devVariance)));
+            myTeam.airSupply[dst] = actualPct;
+          }
+        }
+        state.hqLogs.unshift({
+          day: state.dayNumber,
+          text: `[제작 완료] ${proj.partName} — 자동 와류 ${vortexPct}%, 공력 이득 +${(aeroGain * 100).toFixed(2)}`
+        });
+      } else {
+        nextQueue.push(proj);
+      }
+    }
+    state.devQueue = nextQueue;
+
+    // Rival AI teams also develop cars over time
+    if (state.dayNumber % 7 === 0) {
+      for (const t of state.teams) {
+        if (t.id === state.myTeamId) continue;
+        t.chassis.straight = Math.min(1.05, Number((t.chassis.straight + 0.004).toFixed(4)));
+        t.chassis.cornering = Math.min(1.05, Number((t.chassis.cornering + 0.004).toFixed(4)));
+      }
+    }
+
+    if (state.dayNumber % 10 === 0 && Math.random() < 0.55) {
+      myTeam.budgetM = Number((myTeam.budgetM + 2.0).toFixed(1));
+      state.hqLogs.unshift({ day: state.dayNumber, text: "FOM 중계권 및 기술 계약 배당 +$2.0M 입금" });
+    }
   }
 
   function getOrderedCars(state) {
@@ -103,7 +196,6 @@ window.F1_SIM = (function () {
       if (a.finished && b.finished) return a.finishTime - b.finishTime;
       if (a.finished && !b.finished) return -1;
       if (!a.finished && b.finished) return 1;
-      // Mini-sector + lap exact ordering
       const scoreA = a.lap * 10000 + a.miniSector * 100 + a.miniSub;
       const scoreB = b.lap * 10000 + b.miniSector * 100 + b.miniSub;
       return scoreB - scoreA;
@@ -121,9 +213,12 @@ window.F1_SIM = (function () {
       const team = state.teams.find(t => t.id === d.teamId);
       const eng = D.ENGINES[team.engine];
       const effMult = eng.eff + team.engineUpgrades.eff * 0.015;
-      const startCmp = idx < 6 ? "S" : idx % 2 === 0 ? "M" : "H";
-      const gridBack = (idx + 1) * 8.5;
+      const chosenSetId = state.selectedStartTyres[code];
+      const pool = state.tyrePools[code] || makeTyrePool();
+      const chosenSet = pool.find(s => s.id === chosenSetId && !s.used) || pool.find(s => !s.used) || { id: "M1", cmp: "M", life: 1.0, used: false };
+      chosenSet.used = true;
 
+      const gridBack = (idx + 1) * 8.5;
       return {
         id: idx, code: d.code, name: d.name, teamId: team.id, teamName: team.name, color: team.color,
         consistency: d.consistency, battle: d.battle, adapt: d.adapt, tireMgmt: d.tireMgmt, reaction: d.reaction, defense: d.defense,
@@ -132,22 +227,22 @@ window.F1_SIM = (function () {
         effMult,
         coolMult: eng.cool + team.chassis.cooling + team.engineUpgrades.cool * 0.02,
         s: L - gridBack,
-        d: idx % 2 === 0 ? -2.2 : 2.2,
+        d: idx % 2 === 0 ? -2.4 : 2.4,
         speed: 0,
+        launchDelay: Math.max(0.12, (1 - d.reaction) * 1.2 + Math.random() * 0.25),
         lap: 0,
         miniSector: 0,
         miniSub: 0,
         totalProgress: -gridBack,
-        fuelKg: nominalFuel + 1.1, // Calibrated ~1.1kg margin at STD/BALANCED
+        fuelKg: nominalFuel + 1.1,
         burnPerLap: 1.55 / effMult,
         fuelDeltaLaps: 0.7,
         battery: 0.92,
         engineTemp: 92,
-        tyreFront: 1.0,
-        tyreRear: 1.0,
-        tyreTemp: 94,
-        compound: startCmp,
-        nextCompound: startCmp === "S" ? "M" : "H",
+        tyreFront: chosenSet.life,
+        tyreRear: chosenSet.life,
+        compound: chosenSet.cmp,
+        nextCompound: chosenSet.cmp === "S" ? "M" : "H",
         tyreLaps: 0,
         pitStops: 0,
         pitQueued: false,
@@ -159,9 +254,8 @@ window.F1_SIM = (function () {
         licoActive: false,
         tempOrder: "DEFAULT",
         attackIntent: false,
-        ovtActive: false,
         request: null,
-        reqCooldown: 12 + Math.random() * 8,
+        reqCooldown: 14 + Math.random() * 6,
         finished: false,
         finishTime: null,
         dnf: false,
@@ -170,15 +264,16 @@ window.F1_SIM = (function () {
     });
 
     state.raceTime = 0;
+    state.startLightsTimer = 2.2; // 5-light grid start sequence before launch
     state.flag = "GREEN";
     state.flagTimer = 0;
     state.scLapsLeft = 0;
     state.raceFinished = false;
     state.paused = false;
-    state.speedMult = 1; // Always reset speed multiplier to 1x
+    state.speedMult = 1; // Always reset speed to 1x on race start
     state.camX = null;
     state.camY = null;
-    state.logs = [{ t: "0.0s", msg: `${D.CALENDAR[state.roundIndex].gp} 스탠딩 스타트! (1x 배속 초기화)`, kind: "ovt" }];
+    state.logs = [{ t: "0.0s", msg: "그리드 정렬 완료 — 5등 시그널 점등 중 (1x 배속)", kind: "info" }];
 
     const mine = state.cars.find(c => c.teamId === state.myTeamId);
     if (mine) state.selectedCarId = mine.id;
@@ -187,6 +282,16 @@ window.F1_SIM = (function () {
   function stepSimulation(state, dt) {
     if (state.paused || state.raceFinished) return;
     const L = state.track.totalLen;
+
+    if (state.startLightsTimer > 0) {
+      state.startLightsTimer -= dt;
+      if (state.startLightsTimer <= 0) {
+        state.startLightsTimer = 0;
+        state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: "라이트 아웃! 레이스 스타트!", kind: "ovt" });
+      }
+      state.raceTime += dt;
+      return;
+    }
 
     if (state.flag === "YELLOW" || state.flag === "VSC") {
       state.flagTimer -= dt;
@@ -206,14 +311,28 @@ window.F1_SIM = (function () {
       const cmp = D.COMPOUNDS[car.compound] || D.COMPOUNDS.M;
       const remLaps = Math.max(0, state.track.laps - Math.max(1, car.lap) + (1 - (((car.s % L) + L) % L) / L));
 
-      // Pitstop handling
+      if (car.launchDelay > 0) {
+        car.launchDelay -= dt;
+        car.speed = 0;
+        continue;
+      }
+
       if (car.pitState === "BOX") {
         car.speed = 0;
         car.pitTimer -= dt;
         if (car.pitTimer <= 0) {
-          car.compound = car.nextCompound;
-          car.tyreFront = 1.0;
-          car.tyreRear = 1.0;
+          const pool = state.tyrePools[car.code] || [];
+          const fresh = pool.find(s => s.cmp === car.nextCompound && !s.used) || pool.find(s => !s.used);
+          if (fresh) {
+            fresh.used = true;
+            car.compound = fresh.cmp;
+            car.tyreFront = fresh.life;
+            car.tyreRear = fresh.life;
+          } else {
+            car.compound = car.nextCompound;
+            car.tyreFront = 1.0;
+            car.tyreRear = 1.0;
+          }
           car.tyreLaps = 0;
           car.pitStops += 1;
           car.pitQueued = false;
@@ -231,17 +350,20 @@ window.F1_SIM = (function () {
         continue;
       }
 
-      // AI strategy
+      // Varied AI pit & fuel strategies
       if (car.teamId !== state.myTeamId) {
-        if (!car.pitQueued && car.tyreLaps >= cmp.targetLaps && remLaps >= 3) car.pitQueued = true;
-        car.licoActive = car.fuelDeltaLaps < -0.2;
+        const stratFactor = (car.id % 3 === 0) ? 0.85 : (car.id % 3 === 1) ? 1.0 : 1.15;
+        if (!car.pitQueued && car.tyreLaps >= Math.round(cmp.targetLaps * stratFactor) && remLaps >= 3) {
+          car.pitQueued = true;
+          car.nextCompound = (car.id % 2 === 0) ? "M" : "H";
+        }
+        car.licoActive = car.fuelDeltaLaps < -0.25;
         car.throttleMode = car.licoActive ? "CONSERVE" : "STANDARD";
       }
 
-      // Fuel burn & DNF on empty tank
       const thrMult = car.throttleMode === "HIGH" ? 1.14 : car.throttleMode === "CONSERVE" ? 0.85 : 1.0;
       const licoMult = car.licoActive ? 0.86 : 1.0;
-      const burnSec = (car.burnPerLap / 28.0) * thrMult * licoMult;
+      const burnSec = (car.burnPerLap / 26.0) * thrMult * licoMult;
       car.fuelKg = Math.max(0, car.fuelKg - burnSec * dt);
       car.fuelDeltaLaps = (car.fuelKg / Math.max(0.4, car.burnPerLap * thrMult * licoMult)) - remLaps;
 
@@ -249,11 +371,10 @@ window.F1_SIM = (function () {
         car.dnf = true;
         car.dnfReason = "연료 고갈";
         car.speed = 0;
-        state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: `${car.code} 연료 고갈로 트랙 정지 (DNF)`, kind: "crash" });
+        state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: `${car.code} 연료 고갈로 정지 (DNF)`, kind: "crash" });
         continue;
       }
 
-      // ERS & Battery
       if (car.ersMode === "HARVEST" || pt.kappa > 0.014) {
         car.battery = Math.min(1, car.battery + 0.045 * dt);
       } else if (car.ersMode === "DEPLOY" && car.battery > 0.05) {
@@ -262,16 +383,14 @@ window.F1_SIM = (function () {
         car.battery = Math.max(0, car.battery - 0.010 * dt);
       }
 
-      // Thermal call (DEFAULT / COOL / PUSH_HEAT)
       const heatOffset = car.tempOrder === "COOL" ? -6.5 : car.tempOrder === "PUSH_HEAT" ? 5.5 : 0;
       const targetTemp = (92 + heatOffset + (car.throttleMode === "HIGH" ? 4.5 : 0)) / car.coolMult;
       car.engineTemp += (targetTemp - car.engineTemp) * Math.min(1, 0.25 * dt);
 
-      // True spline curvature speed limit (straights stay fast, sharp corners drop < 190 km/h)
       const curvature = pt.kappa;
       const cornerCap = curvature < 0.004
         ? 95 * car.straightMult
-        : Math.max(36, (94 - curvature * 2450) * car.cornerMult * cmp.grip);
+        : Math.max(34, (93 - curvature * 2550) * car.cornerMult * cmp.grip);
 
       const ersBoost = car.ersMode === "DEPLOY" && car.battery > 0.05 ? 1.028 : car.ersMode === "HARVEST" ? 0.982 : 1.0;
       const paceBoost = car.paceOrder === "PUSH" ? 1.018 : car.paceOrder === "SAVE" ? 0.982 : 1.0;
@@ -279,7 +398,6 @@ window.F1_SIM = (function () {
 
       let targetSpeed = Math.min(95 * car.straightMult, cornerCap) * ersBoost * paceBoost * flagMult;
 
-      // No overtaking under YELLOW / VSC / SC / RED
       if (ahead && state.flag !== "GREEN") {
         const gapM = ahead.totalProgress - car.totalProgress;
         if (gapM > 0 && gapM < 18) targetSpeed = Math.min(targetSpeed, ahead.speed * 0.96);
@@ -289,14 +407,13 @@ window.F1_SIM = (function () {
           const attackBonus = car.attackIntent ? 0.14 : 0;
           const canPass = (car.battle + attackBonus + (car.ersMode === "DEPLOY" ? 0.08 : 0)) > (ahead.defense + 0.05);
           if (canPass) {
-            car.d += ((ahead.d >= 0 ? -pt.w * 0.28 : pt.w * 0.28) - car.d) * Math.min(1, 4 * dt);
-            // Incident chance during aggressive wheel-to-wheel battle
-            if (Math.random() < (car.attackIntent ? 0.0022 : 0.0006) * dt) {
+            car.d += ((ahead.d >= 0 ? -pt.w * 0.26 : pt.w * 0.26) - car.d) * Math.min(1, 4 * dt);
+            if (Math.random() < (car.attackIntent ? 0.0020 : 0.0005) * dt) {
               car.dnf = true;
               car.dnfReason = "추월 접촉 사고";
               state.flag = "SC";
               state.scLapsLeft = 2;
-              state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: `사고 발생! ${car.code} 리타이어 — 세이프티카(SC) 출동!`, kind: "crash" });
+              state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: `사고! ${car.code} 리타이어 — 세이프티카(SC) 출동!`, kind: "crash" });
               continue;
             }
           } else {
@@ -307,14 +424,10 @@ window.F1_SIM = (function () {
         }
       }
 
-      const accel = state.raceTime < 4.0 ? 5.5 : 3.4;
-      car.speed += (targetSpeed - car.speed) * Math.min(1, accel * dt);
-
-      // Tyre wear
+      car.speed += (targetSpeed - car.speed) * Math.min(1, 4.2 * dt);
       car.tyreFront = Math.max(0, car.tyreFront - (0.0008 * cmp.wear / car.tireMgmt) * dt);
       car.tyreRear = Math.max(0, car.tyreRear - (0.00085 * cmp.wear / car.tireMgmt) * dt);
 
-      // Driver radio request (for player team)
       if (car.teamId === state.myTeamId && !car.request) {
         car.reqCooldown -= dt;
         if (car.reqCooldown <= 0) {
@@ -327,16 +440,15 @@ window.F1_SIM = (function () {
         }
       }
 
-      // Advance position & mini-sector tracking
       const ds = car.speed * dt;
       const prevProg = car.totalProgress;
       car.s = (car.s + ds) % L;
       car.totalProgress += ds;
 
       const wrapS = ((car.s % L) + L) % L;
-      const sectorFloat = (wrapS / L) * MINI_SECTORS;
-      car.miniSector = Math.floor(sectorFloat);
-      car.miniSub = Math.floor((sectorFloat - car.miniSector) * 100);
+      const secFloat = (wrapS / L) * MINI_SECTORS;
+      car.miniSector = Math.floor(secFloat);
+      car.miniSub = Math.floor((secFloat - car.miniSector) * 100);
 
       const prevLap = Math.floor(prevProg / L);
       const curLap = Math.floor(car.totalProgress / L);
@@ -349,7 +461,7 @@ window.F1_SIM = (function () {
             state.scLapsLeft -= 1;
             if (state.scLapsLeft <= 0) {
               state.flag = "GREEN";
-              state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: "세이프티카(SC) 피트 인 — 그린 플래그!", kind: "ovt" });
+              state.logs.unshift({ t: state.raceTime.toFixed(1) + "s", msg: "세이프티카(SC) 복귀 — 그린 플래그!", kind: "ovt" });
             }
           }
           if (car.lap >= state.track.laps) {
@@ -369,5 +481,5 @@ window.F1_SIM = (function () {
     state.raceTime += dt;
   }
 
-  return { buildTrack, sampleAtS, buildInitialState, getOrderedCars, startRace, stepSimulation };
+  return { buildTrack, sampleAtS, makeTyrePool, buildInitialState, queuePartBuild, advanceDay, getOrderedCars, startRace, stepSimulation };
 })();
