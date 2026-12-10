@@ -1,49 +1,50 @@
 window.F1_DATA = {
+  SAVE_KEY: "f1_manager_modular_v19_save",
   COMPOUNDS: {
-    S: { code: "S", name: "Soft", grip: 1.024, wear: 1.35, targetLaps: 11, optMin: 95, optMax: 108, warm: 1.35, cliff: 0.18 },
-    M: { code: "M", name: "Medium", grip: 1.005, wear: 1.00, targetLaps: 17, optMin: 88, optMax: 102, warm: 1.00, cliff: 0.16 },
-    H: { code: "H", name: "Hard", grip: 0.992, wear: 0.76, targetLaps: 24, optMin: 82, optMax: 96, warm: 0.72, cliff: 0.14 }
+    S: { code: "S", name: "Soft", grip: 1.024, wear: 1.35, targetLaps: 10, optMin: 95, optMax: 108, warm: 1.35, cliff: 0.18 },
+    M: { code: "M", name: "Medium", grip: 1.005, wear: 1.00, targetLaps: 16, optMin: 88, optMax: 102, warm: 1.00, cliff: 0.16 },
+    H: { code: "H", name: "Hard", grip: 0.992, wear: 0.76, targetLaps: 22, optMin: 82, optMax: 96, warm: 0.72, cliff: 0.14 }
   },
   POINTS: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
   PARTS: [
-    { key: "front_wing", name: "프론트 윙", stage: 1, cost: 3.8, days: 10, targets: ["local", "front_tyre", "sidepod", "floor", "intake"] },
-    { key: "front_tyre", name: "프론트 서스펜션", stage: 2, cost: 3.2, days: 9, targets: ["local", "floor", "sidepod"] },
-    { key: "intake", name: "중앙 흡기구", stage: 2, cost: 2.4, days: 8, targets: ["local", "engine_cool", "shark_fin"] },
-    { key: "sidepod", name: "사이드팟", stage: 2, cost: 4.0, days: 11, targets: ["local", "engine_cool", "floor", "rear_wing"] },
-    { key: "floor", name: "플로어", stage: 3, cost: 5.0, days: 13, targets: ["local", "diffuser", "rear_wing"] },
-    { key: "shark_fin", name: "샤크핀/커버", stage: 3, cost: 2.0, days: 7, targets: ["local", "rear_wing"] },
-    { key: "diffuser", name: "디퓨저", stage: 4, cost: 4.1, days: 11, targets: ["local", "rear_wing"] },
-    { key: "rear_wing", name: "리어 윙", stage: 4, cost: 3.6, days: 10, targets: ["local"] }
+    { key: "front_wing", name: "프론트 윙", cost: 4.0, days: 10, downstream: ["front_tyre", "intake", "sidepod", "floor"] },
+    { key: "front_tyre", name: "프론트 서스펜션", cost: 3.3, days: 9, downstream: ["floor", "sidepod"] },
+    { key: "intake", name: "중앙 흡기구", cost: 2.5, days: 8, downstream: ["sidepod", "shark_fin"] },
+    { key: "sidepod", name: "사이드팟", cost: 4.2, days: 11, downstream: ["floor", "diffuser", "rear_wing"] },
+    { key: "floor", name: "플로어", cost: 5.2, days: 13, downstream: ["diffuser", "rear_wing"] },
+    { key: "shark_fin", name: "샤크핀/커버", cost: 2.1, days: 7, downstream: ["rear_wing"] },
+    { key: "diffuser", name: "디퓨저", cost: 4.3, days: 11, downstream: ["rear_wing"] },
+    { key: "rear_wing", name: "리어 윙", cost: 3.7, days: 10, downstream: [] }
   ],
   CIRCUITS: {
     suzuka: {
-      name: "스즈카 서킷", laps: 28, pitIn: 0.88, pitOut: 0.14,
+      name: "스즈카 서킷", laps: 26, pitIn: 0.88, pitOut: 0.14, cornerDemand: 0.72,
       pts: [
-        [-380, 90, 17], [-160, 85, 17], [-40, 55, 13], [40, -10, 13], [120, -65, 12],
-        [230, -35, 14], [340, 45, 15], [360, 175, 11], [230, 220, 14], [90, 160, 14],
-        [-50, 225, 10.5], [-210, 200, 16], [-360, 155, 16]
+        [-380, 90, 17.5], [-160, 85, 17.0], [-40, 55, 13.0], [40, -10, 13.0], [120, -65, 11.5],
+        [230, -35, 14.0], [340, 45, 15.0], [360, 175, 10.5], [230, 220, 14.0], [90, 160, 14.0],
+        [-50, 225, 10.0], [-210, 200, 16.0], [-360, 155, 16.5]
       ]
     },
     spa: {
-      name: "스파-프랑코르샹", laps: 24, pitIn: 0.86, pitOut: 0.15,
+      name: "스파-프랑코르샹", laps: 22, pitIn: 0.86, pitOut: 0.15, cornerDemand: 0.62,
       pts: [
-        [-360, 120, 17], [-250, 150, 12], [-180, 60, 13], [-120, -130, 18], [80, -150, 18],
-        [260, -120, 12], [350, -30, 14], [320, 110, 13], [160, 170, 15], [-20, 130, 16],
-        [-210, 175, 10.5], [-310, 110, 15]
+        [-360, 120, 18.0], [-250, 150, 11.5], [-180, 60, 13.0], [-120, -130, 18.5], [80, -150, 18.5],
+        [260, -120, 12.0], [350, -30, 14.0], [320, 110, 13.0], [160, 170, 15.0], [-20, 130, 16.5],
+        [-210, 175, 10.0], [-310, 110, 15.5]
       ]
     },
     monza: {
-      name: "몬자 서킷", laps: 30, pitIn: 0.87, pitOut: 0.15,
+      name: "몬자 서킷", laps: 28, pitIn: 0.87, pitOut: 0.15, cornerDemand: 0.36,
       pts: [
-        [-380, -130, 18], [-80, -130, 18], [210, -130, 17], [330, -90, 10.5], [355, 40, 16],
-        [270, 180, 13], [90, 210, 16], [-100, 195, 11], [-280, 140, 15], [-380, 10, 17]
+        [-380, -130, 18.5], [-80, -130, 18.5], [210, -130, 17.5], [330, -90, 10.0], [355, 40, 16.5],
+        [270, 180, 13.0], [90, 210, 16.5], [-100, 195, 10.5], [-280, 140, 15.5], [-380, 10, 17.5]
       ]
     },
     monaco: {
-      name: "몬테카를로 시가지", laps: 34, pitIn: 0.89, pitOut: 0.12,
+      name: "몬테카를로 시가지", laps: 32, pitIn: 0.89, pitOut: 0.12, cornerDemand: 0.84,
       pts: [
-        [-310, 90, 13], [-260, -40, 10], [-140, -140, 10.5], [30, -150, 11], [190, -100, 9.5],
-        [310, -20, 10], [290, 110, 12.5], [130, 150, 10], [-30, 120, 10.5], [-170, 175, 9.5], [-290, 140, 11]
+        [-310, 90, 13.0], [-260, -40, 9.5], [-140, -140, 10.0], [30, -150, 11.0], [190, -100, 9.0],
+        [310, -20, 9.5], [290, 110, 12.5], [130, 150, 9.5], [-30, 120, 10.0], [-170, 175, 9.0], [-290, 140, 10.5]
       ]
     }
   },
@@ -61,7 +62,6 @@ window.F1_DATA = {
     audi:  { name: "Neuburg Hybrid PU", power: 0.997, eff: 1.02, cool: 1.01 },
     cad:   { name: "GM Cadillac PU", power: 0.999, eff: 1.01, cool: 1.00 }
   },
-  // [id, name, color, engine, budgetM, straight, cornering, drivability]
   TEAMS_RAW: [
     ["fer", "Scuderia Rossa", "#ef4444", "rossa", 68, 0.91, 0.87, 0.76],
     ["mcl", "Papaya Racing", "#f97316", "brix", 66, 0.89, 0.92, 0.84],
@@ -75,7 +75,6 @@ window.F1_DATA = {
     ["aud", "Four Rings", "#a855f7", "audi", 54, 0.77, 0.76, 0.80],
     ["cad", "Silverstar Cadillac", "#eab308", "cad", 60, 0.80, 0.78, 0.77]
   ],
-  // [code, name, teamId, seat, consistency, battle, adapt, tireMgmt, reaction, defense, perfBias]
   DRIVERS_RAW: [
     ["LEC", "C. Leclerc", "fer", 1, 91, 92, 93, 89, 93, 89, 84],
     ["HAM", "L. Hamilton", "fer", 2, 94, 91, 92, 95, 90, 92, 68],
