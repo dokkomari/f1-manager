@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>F1 Manager (Modular v1.9)</title>
+  <title>F1 Manager v2.0 (Modular)</title>
   <style>
-    :root { --bg:#0b0e13; --panel:#141922; --p2:#1b222e; --bd:#2a3446; --txt:#e8eef7; --mut:#93a2b8; --acc:#e10600; --cyan:#38bdf8; --grn:#22c55e; --yel:#eab308; }
+    :root { --bg:#0b0e13; --panel:#141922; --p2:#1b222e; --bd:#2a3446; --txt:#e8eef7; --mut:#93a2b8; --acc:#e10600; --cyan:#38bdf8; --grn:#22c55e; --yel:#eab308; --red:#ef4444; }
     * { box-sizing:border-box; margin:0; padding:0; font-family:"Segoe UI",system-ui,sans-serif; }
     body { background:var(--bg); color:var(--txt); display:flex; flex-direction:column; height:100vh; overflow:hidden; }
     header { height:48px; background:var(--panel); border-bottom:1px solid var(--bd); display:flex; align-items:center; justify-content:space-between; padding:0 14px; gap:8px; }
@@ -14,9 +14,9 @@
     button.primary { background:var(--acc); color:#fff; border-color:var(--acc); font-weight:700; }
     .view { flex:1; overflow-y:auto; padding:14px; }
     .hidden { display:none !important; }
-    .grid-3 { display:grid; grid-template-columns:280px 1fr 330px; gap:12px; }
+    .grid-3 { display:grid; grid-template-columns:290px 1fr 340px; gap:12px; }
     .card { background:var(--panel); border:1px solid var(--bd); border-radius:8px; padding:11px; margin-bottom:10px; font-size:12px; }
-    .race-layout { display:grid; grid-template-columns:1fr 300px 390px; flex:1; overflow:hidden; }
+    .race-layout { display:grid; grid-template-columns:1fr 300px 400px; flex:1; overflow:hidden; }
     .canvas-wrap { position:relative; background:#070a0e; }
     canvas { width:100%; height:100%; display:block; }
     .floating-radio { position:absolute; right:14px; bottom:14px; width:275px; background:#24190a; border:1px solid var(--yel); border-radius:8px; padding:9px; font-size:11px; display:none; }
@@ -25,15 +25,25 @@
     .t-row.sel { background:#1c2c3e; border:1px solid var(--cyan); }
     .btn-row { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
     .slider-line { display:flex; justify-content:space-between; font-size:11px; margin-top:6px; }
+    .status-blocks { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; }
+    .s-block { border-radius:6px; padding:6px 7px; border:1px solid var(--bd); background:#10151d; display:flex; flex-direction:column; gap:2px; }
+    .s-block .lbl { font-size:9px; color:var(--mut); font-weight:700; }
+    .s-block .val { font-size:12px; font-weight:800; }
+    .s-block .sub { font-size:9px; opacity:0.9; }
+    .s-cold { border-color:#3b82f6; background:#0d1d33; color:#93c5fd; }
+    .s-ok   { border-color:#22c55e; background:#0d2618; color:#86efac; }
+    .s-warn { border-color:#eab308; background:#29210a; color:#fde047; }
+    .s-hot  { border-color:#ef4444; background:#2b0f12; color:#fca5a5; }
   </style>
 </head>
 <body>
   <header>
     <div style="display:flex; align-items:center; gap:8px;">
-      <b style="color:var(--acc);">F1 MANAGER</b>
+      <b style="color:var(--acc);">F1 MANAGER v2.0</b>
       <div id="hqNav" class="hidden" style="display:flex; gap:5px;">
         <button id="tabHq" class="active">본부·캘린더</button>
         <button id="tabRnd">공력·파츠 R&D</button>
+        <button id="tabDev">엔진·시설·드라이버</button>
       </div>
       <span id="hdrInfo" style="color:var(--mut); font-size:12px;">2026 Season</span>
     </div>
@@ -49,9 +59,9 @@
 
   <!-- TITLE -->
   <div id="scrTitle" class="view" style="display:flex; align-items:center; justify-content:center;">
-    <div class="card" style="width:380px; text-align:center; padding:24px;">
+    <div class="card" style="width:390px; text-align:center; padding:24px;">
       <h2>F1 TEAM MANAGER 2026</h2>
-      <p style="color:var(--mut); margin:10px 0 16px;">전방→후방 공기흐름 · 자동 와류 · 5등 출발 · 시즌 결산</p>
+      <p style="color:var(--mut); margin:10px 0 16px;">전방→후방 공기흐름 · 자동 와류 · 5등 출발 · 컬러 텔레메트리</p>
       <button id="btnContinue" class="active" style="width:100%; padding:9px; margin-bottom:8px;" disabled>계속하기 (저장 없음)</button>
       <button id="btnNewGame" class="primary" style="width:100%; padding:9px;">새로하기</button>
     </div>
@@ -109,6 +119,34 @@
     </div>
   </div>
 
+  <!-- ENGINE / FACILITY / DRIVER DEV -->
+  <div id="scrDev" class="view hidden">
+    <div class="grid-3">
+      <div class="card">
+        <b>엔진 개발 ($4.5M · 9일)</b>
+        <div class="btn-row" style="margin-top:8px;">
+          <button onclick="doEngineDev('power')">출력 업그레이드</button>
+          <button onclick="doEngineDev('eff')">연료효율 업그레이드</button>
+          <button onclick="doEngineDev('cool')">냉각 업그레이드</button>
+        </div>
+        <div id="engineStatusBox" style="margin-top:10px; font-size:11px; color:var(--mut);"></div>
+      </div>
+      <div class="card">
+        <b>시설 개발 (12일)</b>
+        <div class="btn-row" style="margin-top:8px;">
+          <button onclick="doFacDev('aero')">에어로 랩 확장</button>
+          <button onclick="doFacDev('factory')">카본 팩토리 확장</button>
+          <button onclick="doFacDev('pit')">피트 크루 랩 확장</button>
+        </div>
+        <div id="facStatusBox" style="margin-top:10px; font-size:11px; color:var(--mut);"></div>
+      </div>
+      <div class="card">
+        <b>내 팀 드라이버 훈련 ($2.5M · 7일)</b>
+        <div id="driverTrainList" style="margin-top:8px; display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- WEEKEND -->
   <div id="scrWeekend" class="view hidden">
     <div class="card" style="max-width:720px; margin:0 auto;">
@@ -141,6 +179,7 @@
     </div>
     <div class="panel">
       <div class="card" id="carStats"></div>
+      <div id="statusBlocks" class="status-blocks"></div>
       <div class="card" id="managerControls">
         <b>매니저 오더</b>
         <div class="btn-row">
@@ -186,13 +225,14 @@
 
     function showScreen(name) {
       state.screen = name;
-      ["scrTitle", "scrTeam", "scrHq", "scrRnd", "scrWeekend", "scrRace"].forEach(id => {
+      ["scrTitle", "scrTeam", "scrHq", "scrRnd", "scrDev", "scrWeekend", "scrRace"].forEach(id => {
         document.getElementById(id).classList.toggle("hidden", id !== "scr" + name[0].toUpperCase() + name.slice(1));
       });
-      const inHqOrRnd = (name === "hq" || name === "rnd");
-      document.getElementById("hqNav").classList.toggle("hidden", !inHqOrRnd);
+      const inHqArea = (name === "hq" || name === "rnd" || name === "dev");
+      document.getElementById("hqNav").classList.toggle("hidden", !inHqArea);
       document.getElementById("tabHq").classList.toggle("active", name === "hq");
       document.getElementById("tabRnd").classList.toggle("active", name === "rnd");
+      document.getElementById("tabDev").classList.toggle("active", name === "dev");
       document.getElementById("raceControls").classList.toggle("hidden", name !== "race");
     }
 
@@ -230,6 +270,7 @@
     document.getElementById("btnConfirmTeam").onclick = () => { renderHq(); showScreen("hq"); };
     document.getElementById("tabHq").onclick = () => { renderHq(); showScreen("hq"); };
     document.getElementById("tabRnd").onclick = () => { renderRnd(); showScreen("rnd"); };
+    document.getElementById("tabDev").onclick = () => { renderDev(); showScreen("dev"); };
     document.getElementById("btnSaveGame").onclick = () => {
       localStorage.setItem(D.SAVE_KEY, JSON.stringify({ ...state, track: { key: state.track.key } }));
       refreshSaveBtn();
@@ -270,7 +311,7 @@
       }).join("");
       renderRndSliders();
       document.getElementById("rndQueue").innerHTML = state.devQueue.length
-        ? state.devQueue.map(q => `<div><b>${q.partName}</b> · 남은 ${q.daysLeft}/${q.totalDays}일</div>`).join("")
+        ? state.devQueue.map(q => `<div><b>${q.partName || q.label}</b> · 남은 ${q.daysLeft}/${q.totalDays}일</div>`).join("")
         : "<span style='color:var(--mut)'>진행 중인 개발 없음</span>";
     }
 
@@ -303,14 +344,32 @@
       renderRnd();
     };
 
+    function renderDev() {
+      const t = state.teams.find(x => x.id === state.myTeamId);
+      document.getElementById("engineStatusBox").innerHTML = `엔진 업그레이드: 출력 +${t.engineUpgrades.power} · 효율 +${t.engineUpgrades.eff} · 냉각 +${t.engineUpgrades.cool}`;
+      document.getElementById("facStatusBox").innerHTML = `에어로 Lv.${t.facilities.aero} · 팩토리 Lv.${t.facilities.factory} · 피트 Lv.${t.facilities.pit}`;
+      const mine = state.drivers.filter(d => d.teamId === state.myTeamId);
+      document.getElementById("driverTrainList").innerHTML = mine.map(d => `
+        <div class="card" style="margin:0; padding:8px;">
+          <b>${d.code} ${d.name}</b> · 일관 ${Math.round(d.consistency*100)} / 타이어관리 ${Math.round(d.tireMgmt*100)} / 반응 ${Math.round(d.reaction*100)}
+          <div class="btn-row">
+            <button onclick="doTrain('${d.code}','consistency')">일관성 +2</button>
+            <button onclick="doTrain('${d.code}','tireMgmt')">타이어관리 +2</button>
+            <button onclick="doTrain('${d.code}','reaction')">반응속도 +2</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.doEngineDev = b => { const r = S.queueEngineUpgrade(state, b); alert(r.msg); renderDev(); };
+    window.doFacDev = f => { const r = S.queueFacilityUpgrade(state, f); alert(r.msg); renderDev(); };
+    window.doTrain = (c, s) => { const r = S.trainDriver(state, c, s); alert(r.msg); renderDev(); };
+
     document.getElementById("btnEnterGp").onclick = () => {
       const cal = D.CALENDAR[state.roundIndex];
       state.track = S.buildTrack(cal.circuit);
-      state.practiceDone = 0;
-      state.qualiDone = false;
-      state.qualiGrid = [];
-      const myDrivers = state.drivers.filter(d => d.teamId === state.myTeamId);
-      myDrivers.forEach(d => {
+      state.practiceDone = 0; state.qualiDone = false; state.qualiGrid = [];
+      state.drivers.filter(d => d.teamId === state.myTeamId).forEach(d => {
         state.tyrePools[d.code] = S.makeTyrePool();
         state.selectedStartTyres[d.code] = "M1";
       });
@@ -376,8 +435,7 @@
         if (dr) dr.points += pts;
       });
 
-      const isLastRound = state.roundIndex >= D.CALENDAR.length - 1;
-      if (isLastRound) {
+      if (state.roundIndex >= D.CALENDAR.length - 1) {
         const champTeam = [...state.teams].sort((a,b)=>b.points-a.points)[0];
         const champDriver = [...state.drivers].sort((a,b)=>b.points-a.points)[0];
         alert(`Season ${state.seasonNumber} 종료!\n컨스트럭터 챔피언: ${champTeam.name} (${champTeam.points}pts)\n드라이버 챔피언: ${champDriver.name} (${champDriver.points}pts)\n다음 시즌으로 진행합니다.`);
@@ -434,6 +492,10 @@
       state.speedMult = Number(btn.dataset.spd);
     });
 
+    function colorTemp(v, warn = 100, hot = 106) {
+      return v >= hot ? "s-hot" : v >= warn ? "s-warn" : v < 82 ? "s-cold" : "s-ok";
+    }
+
     function renderRace() {
       const canvas = document.getElementById("raceCanvas");
       const rect = canvas.parentElement.getBoundingClientRect();
@@ -485,9 +547,20 @@
       }).join("");
 
       document.getElementById("carStats").innerHTML = `
-        <b>${sel.code} · ${sel.name}</b> (${Math.round(sel.speed*3.6)} km/h) · 교체예정: <b>${sel.nextCompound}</b><br/>
-        배터리: <b>${Math.round(sel.battery*100)}%</b> (${sel.ersMode}) · 연료: <b>${sel.fuelKg.toFixed(1)}kg</b> (${sel.fuelDeltaLaps>=0?'+':''}${sel.fuelDeltaLaps.toFixed(1)}L)<br/>
-        엔진온도: <b>${Math.round(sel.engineTemp)}°C</b> (${sel.tempOrder}) · 타이어: <b>F ${Math.round(sel.tyreFront*100)}% / R ${Math.round(sel.tyreRear*100)}%</b>
+        <b>${sel.code} · ${sel.name}</b> (${Math.round(sel.speed*3.6)} km/h) · 피트교체: <b>${sel.nextCompound}</b><br/>
+        타이어 마모: <b>F ${Math.round(sel.tyreFront*100)}% / R ${Math.round(sel.tyreRear*100)}%</b> · 피트 <b>${sel.pitStops}회</b>
+      `;
+
+      const batCls = sel.battery < 0.2 ? "s-hot" : sel.battery < 0.45 ? "s-warn" : "s-ok";
+      const fuelCls = sel.fuelDeltaLaps < -0.35 ? "s-hot" : sel.fuelDeltaLaps < 0 ? "s-warn" : "s-ok";
+      const airCls = sel.aeroState === "CLEAN" ? "s-ok" : sel.aeroState === "SLIPSTREAM" ? "s-cold" : "s-warn";
+      document.getElementById("statusBlocks").innerHTML = `
+        <div class="s-block ${batCls}"><div class="lbl">BATTERY</div><div class="val">${Math.round(sel.battery*100)}%</div><div class="sub">${sel.ersMode}</div></div>
+        <div class="s-block ${fuelCls}"><div class="lbl">FUEL</div><div class="val">${sel.fuelKg.toFixed(1)}kg</div><div class="sub">${sel.fuelDeltaLaps>=0?'+':''}${sel.fuelDeltaLaps.toFixed(1)}L</div></div>
+        <div class="s-block s-cold"><div class="lbl">CAR WEIGHT</div><div class="val">${Math.round(798+sel.fuelKg)}kg</div><div class="sub">연료 포함</div></div>
+        <div class="s-block ${airCls}"><div class="lbl">AIRFLOW</div><div class="val">${sel.aeroState}</div><div class="sub">공력 상태</div></div>
+        <div class="s-block ${colorTemp(sel.engineTemp)}"><div class="lbl">ENGINE TEMP</div><div class="val">${Math.round(sel.engineTemp)}°C</div><div class="sub">${sel.tempOrder}</div></div>
+        <div class="s-block ${colorTemp(sel.tyreTemp, 102, 109)}"><div class="lbl">TYRE TEMP</div><div class="val">${Math.round(sel.tyreTemp)}°C</div><div class="sub">${sel.compound} 컴파운드</div></div>
       `;
 
       const rBox = document.getElementById("floatingRadio");
