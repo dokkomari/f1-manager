@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F1 Manager (Modular v1.8)</title>
+  <style>
+    :root { --bg:#0b0e13; --panel:#141922; --p2:#1b222e; --bd:#2a3446; --txt:#e8eef7; --mut:#93a2b8; --acc:#e10600; --cyan:#38bdf8; --grn:#22c55e; --yel:#eab308; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:"Segoe UI",system-ui,sans-serif; }
+    body { background:var(--bg); color:var(--txt); display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+    header { height:48px; background:var(--panel); border-bottom:1px solid var(--bd); display:flex; align-items:center; justify-content:space-between; padding:0 14px; }
+    button, select, input { background:var(--p2); color:var(--txt); border:1px solid var(--bd); padding:5px 9px; border-radius:5px; font-size:11px; cursor:pointer; }
+    button.active { background:var(--cyan); color:#061018; font-weight:700; }
+    button.primary { background:var(--acc); color:#fff; border-color:var(--acc); font-weight:700; }
+    .view { flex:1; overflow-y:auto; padding:14px; }
+    .hidden { display:none !important; }
+    .grid-3 { display:grid; grid-template-columns:280px 1fr 320px; gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--bd); border-radius:8px; padding:11px; margin-bottom:10px; font-size:12px; }
+    .race-layout { display:grid; grid-template-columns:1fr 290px 380px; flex:1; overflow:hidden; }
+    .canvas-wrap { position:relative; background:#070a0e; }
+    canvas { width:100%; height:100%; display:block; }
+    .floating-radio { position:absolute; right:14px; bottom:14px; width:270px; background:#24190a; border:1px solid var(--yel); border-radius:8px; padding:9px; font-size:11px; display:none; }
+    .panel { background:var(--panel); border-left:1px solid var(--bd); padding:10px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+    .t-row { display:grid; grid-template-columns:24px 1fr 44px 64px; padding:4px 6px; border-radius:4px; font-size:11px; cursor:pointer; }
+    .t-row.sel { background:#1c2c3e; border:1px solid var(--cyan); }
+    .btn-row { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><b style="color:var(--acc);">F1 MANAGER</b> · <span id="hdrInfo" style="color:var(--mut); font-size:12px;">2026 Season</span></div>
+    <div id="raceControls" class="hidden" style="display:flex; gap:5px; align-items:center;">
+      <span id="flagTag" style="padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#14532d;">GREEN</span>
+      <button id="pauseBtn">일시정지</button>
+      <button data-spd="1" class="active">1x</button>
+      <button data-spd="2">2x</button>
+      <button data-spd="4">4x</button>
+      <button data-spd="8">8x</button>
+    </div>
+  </header>
+
+  <!-- TITLE -->
+  <div id="scrTitle" class="view" style="display:flex; align-items:center; justify-content:center;">
+    <div class="card" style="width:360px; text-align:center; padding:24px;">
+      <h2>F1 TEAM MANAGER 2026</h2>
+      <p style="color:var(--mut); margin:10px 0 16px;">모듈 분할 경량 버전 (11개 팀 · 캐딜락 포함)</p>
+      <button id="startNewBtn" class="primary" style="width:100%; padding:10px;">새 커리어 시작</button>
+    </div>
+  </div>
+
+  <!-- TEAM SELECT -->
+  <div id="scrTeam" class="view hidden">
+    <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+      <h3>감독 부임 팀 선택</h3>
+      <button id="confirmTeamBtn" class="primary">본부 입장 →</button>
+    </div>
+    <div id="teamList" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px;"></div>
+  </div>
+
+  <!-- HQ -->
+  <div id="scrHq" class="view hidden">
+    <div class="grid-3">
+      <div class="card"><b>시즌 캘린더</b><div id="calList" style="margin-top:8px;"></div></div>
+      <div class="card">
+        <b id="hqDate">Day 1</b> · <span id="hqGpInfo"></span>
+        <div class="btn-row" style="margin-top:10px;">
+          <button id="nextDayBtn" class="active">다음 그랑프리까지 날짜 진행 →</button>
+          <button id="enterGpBtn" class="primary hidden">트랙 주말 입장 →</button>
+        </div>
+        <div id="hqLog" style="margin-top:10px; font-size:11px; color:var(--mut);"></div>
+      </div>
+      <div class="card"><b>컨스트럭터 순위</b><div id="teamStandings" style="margin-top:8px; font-size:11px;"></div></div>
+    </div>
+  </div>
+
+  <!-- WEEKEND -->
+  <div id="scrWeekend" class="view hidden">
+    <div class="card" style="max-width:640px; margin:0 auto;">
+      <h3 id="wkTitle">그랑프리 주말</h3>
+      <div class="btn-row" style="margin:12px 0;">
+        <button id="fpBtn" class="active">1. 프랙티스 주행 (데이터 수집)</button>
+        <button id="qualiBtn" disabled>2. 퀄리파잉 (FP 필수)</button>
+        <button id="raceBtn" class="primary">3. 본선 레이스 출발 →</button>
+      </div>
+      <div id="qualiOut" style="font-size:11px; color:var(--mut);"></div>
+    </div>
+  </div>
+
+  <!-- RACE -->
+  <div id="scrRace" class="race-layout hidden">
+    <div class="canvas-wrap">
+      <canvas id="raceCanvas"></canvas>
+      <div id="floatingRadio" class="floating-radio">
+        <div id="radioMsg"></div>
+        <div class="btn-row">
+          <button id="radioYes" class="active">수락</button>
+          <button id="radioNo">거절</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <b>실시간 순위 (미니섹터 기준)</b>
+      <div id="timingList"></div>
+    </div>
+    <div class="panel">
+      <div class="card" id="carStats"></div>
+      <div class="card" id="managerControls">
+        <b>매니저 오더 (이벤트 위임)</b>
+        <div class="btn-row">
+          <button data-cmd="pace" data-val="PUSH">푸시</button>
+          <button data-cmd="pace" data-val="BALANCED">밸런스</button>
+          <button data-cmd="pace" data-val="SAVE">세이브</button>
+          <button data-cmd="attack">추월 공격</button>
+        </div>
+        <div class="btn-row">
+          <button data-cmd="ers" data-val="HARVEST">ERS 충전</button>
+          <button data-cmd="ers" data-val="BALANCED">ERS 균형</button>
+          <button data-cmd="ers" data-val="DEPLOY">ERS 전개</button>
+        </div>
+        <div class="btn-row">
+          <button data-cmd="temp" data-val="DEFAULT">기본 온도</button>
+          <button data-cmd="temp" data-val="COOL">쿨링</button>
+          <button data-cmd="temp" data-val="PUSH_HEAT">고출력 주행</button>
+        </div>
+        <div class="btn-row">
+          <button data-cmd="thr" data-val="HIGH">스로틀 HIGH</button>
+          <button data-cmd="thr" data-val="STANDARD">스로틀 STD</button>
+          <button data-cmd="thr" data-val="CONSERVE">LiCo ON</button>
+          <button data-cmd="pit">피트인 예약</button>
+        </div>
+      </div>
+      <div class="card" id="raceFinishBox" style="display:none; border-color:var(--grn);">
+        <b>레이스 종료!</b>
+        <button id="backHqBtn" class="primary" style="margin-top:6px; width:100%;">본부로 복귀 →</button>
+      </div>
+      <div id="raceFeed" style="font-size:11px; color:var(--mut); overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="sim.js"></script>
+  <script>
+    const D = window.F1_DATA;
+    const S = window.F1_SIM;
+    const state = S.buildInitialState();
+
+    function showScreen(name) {
+      state.screen = name;
+      ["scrTitle", "scrTeam", "scrHq", "scrWeekend", "scrRace"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== "scr" + name[0].toUpperCase() + name.slice(1));
+      });
+      document.getElementById("raceControls").classList.toggle("hidden", name !== "race");
+    }
+
+    document.getElementById("startNewBtn").onclick = () => {
+      document.getElementById("teamList").innerHTML = D.TEAMS_RAW.map(t => `
+        <div class="card" style="cursor:pointer; border-color:${t[0]===state.myTeamId?'var(--cyan)':'var(--bd)'}" onclick="state.myTeamId='${t[0]}';document.getElementById('startNewBtn').onclick();">
+          <b style="color:${t[2]}">${t[1]}</b><div>예산 $${t[4]}M · 직선 ${Math.round(t[5]*100)} / 코너 ${Math.round(t[6]*100)}</div>
+        </div>
+      `).join("");
+      showScreen("team");
+    };
+
+    document.getElementById("confirmTeamBtn").onclick = () => { renderHq(); showScreen("hq"); };
+
+    function renderHq() {
+      const cal = D.CALENDAR[state.roundIndex];
+      document.getElementById("hqDate").textContent = `Day ${state.dayNumber}`;
+      document.getElementById("hqGpInfo").textContent = `${cal.gp}까지 ${state.daysUntilGp}일`;
+      document.getElementById("nextDayBtn").classList.toggle("hidden", state.daysUntilGp <= 0);
+      document.getElementById("enterGpBtn").classList.toggle("hidden", state.daysUntilGp > 0);
+      document.getElementById("calList").innerHTML = D.CALENDAR.map((c, i) => `<div>${i===state.roundIndex?'▶ ':''}R${c.round} ${c.gp}</div>`).join("");
+      document.getElementById("teamStandings").innerHTML = [...state.teams].sort((a,b)=>b.points-a.points).map((t,i)=>`<div>${i+1}. ${t.name}: ${t.points}pts</div>`).join("");
+    }
+
+    document.getElementById("nextDayBtn").onclick = () => {
+      state.dayNumber += state.daysUntilGp;
+      state.daysUntilGp = 0;
+      renderHq();
+    };
+
+    document.getElementById("enterGpBtn").onclick = () => {
+      const cal = D.CALENDAR[state.roundIndex];
+      state.track = S.buildTrack(cal.circuit);
+      state.practiceDone = 0;
+      state.qualiDone = false;
+      document.getElementById("wkTitle").textContent = `Round ${cal.round} · ${cal.gp} (${state.track.laps}랩)`;
+      document.getElementById("qualiBtn").disabled = true;
+      showScreen("weekend");
+    };
+
+    document.getElementById("fpBtn").onclick = () => {
+      state.practiceDone += 1;
+      state.practiceConf = Math.min(1, state.practiceConf + 0.25);
+      document.getElementById("qualiBtn").disabled = false;
+      document.getElementById("qualiOut").textContent = `FP${state.practiceDone} 완료 (데이터 ${Math.round(state.practiceConf*100)}%) — 퀄리파잉 활성화됨`;
+    };
+
+    document.getElementById("qualiBtn").onclick = () => {
+      state.qualiDone = true;
+      const sorted = [...state.drivers].sort((a, b) => {
+        const ta = state.teams.find(t => t.id === a.teamId);
+        const tb = state.teams.find(t => t.id === b.teamId);
+        return (tb.chassis.straight + tb.chassis.cornering + b.consistency) - (ta.chassis.straight + ta.chassis.cornering + a.consistency);
+      });
+      state.qualiGrid = sorted.map(d => d.code);
+      document.getElementById("qualiOut").innerHTML = "그리드 확정: " + state.qualiGrid.slice(0, 6).map((c, i) => `P${i+1} ${c}`).join(" · ");
+    };
+
+    document.getElementById("raceBtn").onclick = () => {
+      if (!state.qualiDone) { alert("프랙티스 후 퀄리파잉을 먼저 진행하세요."); return; }
+      S.startRace(state);
+      document.querySelectorAll("[data-spd]").forEach(b => b.classList.toggle("active", b.dataset.spd === "1"));
+      showScreen("race");
+    };
+
+    document.getElementById("backHqBtn").onclick = () => {
+      const ord = S.getOrderedCars(state);
+      ord.slice(0, 10).forEach((c, idx) => {
+        const t = state.teams.find(x => x.id === c.teamId);
+        if (t && !c.dnf) t.points += D.POINTS[idx];
+      });
+      state.roundIndex = (state.roundIndex + 1) % D.CALENDAR.length;
+      state.daysUntilGp = D.CALENDAR[state.roundIndex].gap;
+      renderHq();
+      showScreen("hq");
+    };
+
+    // Event delegation for manager orders
+    document.getElementById("managerControls").addEventListener("click", e => {
+      const btn = e.target.closest("[data-cmd]");
+      if (!btn) return;
+      const car = state.cars.find(c => c.id === state.selectedCarId);
+      if (!car || car.teamId !== state.myTeamId) return;
+      const { cmd, val } = btn.dataset;
+      if (cmd === "pace") car.paceOrder = val;
+      else if (cmd === "ers") car.ersMode = val;
+      else if (cmd === "temp") car.tempOrder = val;
+      else if (cmd === "thr") { car.throttleMode = val; car.licoActive = val === "CONSERVE"; }
+      else if (cmd === "attack") car.attackIntent = !car.attackIntent;
+      else if (cmd === "pit") car.pitQueued = !car.pitQueued;
+    });
+
+    document.getElementById("radioYes").onclick = () => {
+      const car = state.cars.find(c => c.id === state.selectedCarId);
+      if (!car || !car.request) return;
+      if (car.request.type === "LICO") { car.licoActive = true; car.throttleMode = "CONSERVE"; }
+      else if (car.request.type === "PIT") car.pitQueued = true;
+      car.request = null;
+    };
+    document.getElementById("radioNo").onclick = () => {
+      const car = state.cars.find(c => c.id === state.selectedCarId);
+      if (car) car.request = null;
+    };
+
+    document.getElementById("pauseBtn").onclick = e => { state.paused = !state.paused; e.target.textContent = state.paused ? "재개" : "일시정지"; };
+    document.querySelectorAll("[data-spd]").forEach(btn => btn.onclick = () => {
+      document.querySelectorAll("[data-spd]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.speedMult = Number(btn.dataset.spd);
+    });
+
+    function renderRace() {
+      const canvas = document.getElementById("raceCanvas");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width); canvas.height = Math.floor(rect.height);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const sel = state.cars.find(c => c.id === state.selectedCarId) || state.cars[0];
+      if (!sel) return;
+      const selPt = S.sampleAtS(state.track, sel.s);
+      const scale = state.camZoom;
+      const toScr = (wx, wy) => ({ x: canvas.width * 0.5 + (wx - selPt.x) * scale, y: canvas.height * 0.5 + (wy - selPt.y) * scale });
+
+      ctx.lineCap = "round";
+      for (let i = 0; i < state.track.samples.length; i++) {
+        const a = state.track.samples[i], b = state.track.samples[(i + 1) % state.track.samples.length];
+        const sa = toScr(a.x, a.y), sb = toScr(b.x, b.y);
+        ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y);
+        ctx.strokeStyle = "#2b3545"; ctx.lineWidth = Math.max(4, a.w * scale); ctx.stroke();
+      }
+      for (const c of state.cars) {
+        if (c.dnf) continue;
+        const p = S.sampleAtS(state.track, c.s);
+        const sp = toScr(p.x + p.nx * c.d, p.y + p.ny * c.d);
+        ctx.fillStyle = c.color;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "10px sans-serif"; ctx.fillText(c.code, sp.x + 7, sp.y - 4);
+      }
+
+      const ord = S.getOrderedCars(state);
+      const lead = ord[0];
+      document.getElementById("hdrInfo").textContent = `LAP ${Math.max(1, lead.lap)} / ${state.track.laps}`;
+      document.getElementById("flagTag").textContent = state.flag;
+      document.getElementById("raceFinishBox").style.display = state.raceFinished ? "block" : "none";
+
+      document.getElementById("timingList").innerHTML = ord.map((c, i) => {
+        const gap = c.dnf ? "DNF" : i === 0 ? "LEADER" : `+${Math.max(0.1, (lead.totalProgress - c.totalProgress) / 60).toFixed(1)}s`;
+        return `<div class="t-row ${c.id===state.selectedCarId?'sel':''}" onclick="state.selectedCarId=${c.id}">
+          <span>${i+1}</span><b>${c.code} (${c.compound})</b><span>${c.tyreLaps}L</span><span style="text-align:right;color:var(--cyan)">${gap}</span>
+        </div>`;
+      }).join("");
+
+      document.getElementById("carStats").innerHTML = `
+        <b>${sel.code} · ${sel.name}</b> (${Math.round(sel.speed*3.6)} km/h)<br/>
+        배터리: <b>${Math.round(sel.battery*100)}%</b> (${sel.ersMode}) · 연료: <b>${sel.fuelKg.toFixed(1)}kg</b> (${sel.fuelDeltaLaps>=0?'+':''}${sel.fuelDeltaLaps.toFixed(1)}L)<br/>
+        엔진온도: <b>${Math.round(sel.engineTemp)}°C</b> (${sel.tempOrder}) · 타이어: <b>F ${Math.round(sel.tyreFront*100)}% / R ${Math.round(sel.tyreRear*100)}%</b>
+      `;
+
+      const rBox = document.getElementById("floatingRadio");
+      if (sel.request && sel.teamId === state.myTeamId) {
+        rBox.style.display = "block";
+        document.getElementById("radioMsg").textContent = sel.request.text;
+        document.getElementById("radioYes").textContent = sel.request.label;
+      } else {
+        rBox.style.display = "none";
+      }
+      document.getElementById("raceFeed").innerHTML = state.logs.slice(0, 15).map(l => `<div>[${l.t}] ${l.msg}</div>`).join("");
+    }
+
+    // Crash-proof main loop (schedules next frame first & catches exceptions)
+    let lastTs = performance.now(), uiAcc = 0;
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const rawDt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (state.screen !== "race" || !state.cars.length) return;
+      try {
+        if (!state.paused && !state.raceFinished) {
+          for (let i = 0; i < state.speedMult; i++) {
+            S.stepSimulation(state, rawDt);
+            if (state.raceFinished) break;
+          }
+        }
+        renderRace();
+      } catch (err) {
+        console.error("[Loop Recovered]", err);
+      }
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
