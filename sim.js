@@ -135,9 +135,10 @@ window.F1_SIM = (function () {
     team.budgetM = Number((team.budgetM - cost).toFixed(1));
     state.devQueue.push({
       kind: "part", partKey, partName: spec.name,
-      alloc: { ...allocMap }, durPct, lightPct, totalDays: days, daysLeft: days
+      alloc: { ...allocMap }, durPct, lightPct, totalDays: days, daysLeft: days,
+      startDay: state.dayNumber, finishDay: state.dayNumber + days
     });
-    state.hqLogs.unshift({ day: state.dayNumber, text: `[파츠 착수] ${spec.name} (내구 ${durPct}% / 경량 ${lightPct}%, ${days}일, -$${cost.toFixed(1)}M)` });
+    state.hqLogs.unshift({ day: state.dayNumber, text: `[파츠 착수] ${spec.name} (내구 ${durPct}% / 경량 ${lightPct}%, ${days}일 → Day ${state.dayNumber + days} 완료)` });
     return { ok: true, msg: `${spec.name} 개발을 시작했습니다.` };
   }
 
@@ -147,8 +148,8 @@ window.F1_SIM = (function () {
     if (team.budgetM < cost) return { ok: false, msg: "예산 부족 ($4.5M 필요)" };
     team.budgetM = Number((team.budgetM - cost).toFixed(1));
     const label = branch === "power" ? "엔진 출력" : branch === "eff" ? "엔진 연료효율" : "엔진 냉각";
-    state.devQueue.push({ kind: "engine", branch, label, totalDays: 9, daysLeft: 9 });
-    state.hqLogs.unshift({ day: state.dayNumber, text: `[엔진 개발] ${label} 업그레이드 착수 (9일)` });
+    state.devQueue.push({ kind: "engine", branch, label, totalDays: 9, daysLeft: 9, startDay: state.dayNumber, finishDay: state.dayNumber + 9 });
+    state.hqLogs.unshift({ day: state.dayNumber, text: `[엔진 개발] ${label} 업그레이드 착수 (9일 → Day ${state.dayNumber + 9} 완료)` });
     return { ok: true, msg: `${label} 개발을 시작했습니다.` };
   }
 
@@ -160,8 +161,8 @@ window.F1_SIM = (function () {
     if (team.budgetM < cost) return { ok: false, msg: `예산 부족 ($${cost.toFixed(1)}M 필요)` };
     team.budgetM = Number((team.budgetM - cost).toFixed(1));
     const label = facKey === "aero" ? "에어로 랩" : facKey === "factory" ? "카본 팩토리" : "피트 크루 랩";
-    state.devQueue.push({ kind: "facility", facKey, label, totalDays: 12, daysLeft: 12 });
-    state.hqLogs.unshift({ day: state.dayNumber, text: `[시설 개발] ${label} Lv.${lv + 1} 확장 착수 (12일)` });
+    state.devQueue.push({ kind: "facility", facKey, label, totalDays: 12, daysLeft: 12, startDay: state.dayNumber, finishDay: state.dayNumber + 12 });
+    state.hqLogs.unshift({ day: state.dayNumber, text: `[시설 개발] ${label} Lv.${lv + 1} 확장 착수 (12일 → Day ${state.dayNumber + 12} 완료)` });
     return { ok: true, msg: `${label} 확장을 시작했습니다.` };
   }
 
@@ -171,8 +172,8 @@ window.F1_SIM = (function () {
     if (team.engineerLv >= 7) return { ok: false, msg: "수석 엔지니어 최대 등급(Lv.7)입니다." };
     if (team.budgetM < cost) return { ok: false, msg: `예산 부족 ($${cost.toFixed(1)}M 필요)` };
     team.budgetM = Number((team.budgetM - cost).toFixed(1));
-    state.devQueue.push({ kind: "engineer", label: `수석 엔지니어 Lv.${team.engineerLv + 1}`, totalDays: 10, daysLeft: 10 });
-    state.hqLogs.unshift({ day: state.dayNumber, text: `[인력 강화] 수석 엔지니어 Lv.${team.engineerLv + 1} 영입/교육 착수 (10일)` });
+    state.devQueue.push({ kind: "engineer", label: `수석 엔지니어 Lv.${team.engineerLv + 1}`, totalDays: 10, daysLeft: 10, startDay: state.dayNumber, finishDay: state.dayNumber + 10 });
+    state.hqLogs.unshift({ day: state.dayNumber, text: `[인력 강화] 수석 엔지니어 Lv.${team.engineerLv + 1} 착수 (10일 → Day ${state.dayNumber + 10} 완료)` });
     return { ok: true, msg: "수석 엔지니어 업그레이드를 시작했습니다." };
   }
 
@@ -182,8 +183,8 @@ window.F1_SIM = (function () {
     const cost = 2.5;
     if (!dr || team.budgetM < cost) return { ok: false, msg: "예산 부족 ($2.5M 필요)" };
     team.budgetM = Number((team.budgetM - cost).toFixed(1));
-    state.devQueue.push({ kind: "driver", code, statKey, label: `${code} ${statKey}`, totalDays: 7, daysLeft: 7 });
-    state.hqLogs.unshift({ day: state.dayNumber, text: `[드라이버 훈련] ${dr.name} (${statKey}) 7일 프로그램 시작` });
+    state.devQueue.push({ kind: "driver", code, statKey, label: `${code} ${statKey}`, totalDays: 7, daysLeft: 7, startDay: state.dayNumber, finishDay: state.dayNumber + 7 });
+    state.hqLogs.unshift({ day: state.dayNumber, text: `[드라이버 훈련] ${dr.name} (${statKey}) 7일 → Day ${state.dayNumber + 7} 완료` });
     return { ok: true, msg: `${dr.name} 훈련을 시작했습니다.` };
   }
 
@@ -199,9 +200,8 @@ window.F1_SIM = (function () {
         if (proj.kind === "part") {
           const spec = D.PARTS.find(p => p.key === proj.partKey);
           const incoming = myTeam.airSupply[proj.partKey] ?? 50;
-          const techSkill = (myTeam.facilities.aero + myTeam.facilities.factory + myTeam.engineerLv * 1.4) / 16; // ~0.35..1.1
+          const techSkill = (myTeam.facilities.aero + myTeam.facilities.factory + myTeam.engineerLv * 1.4) / 16;
 
-          // Automatic vortex (%) + excess weight (+kg) caused by tech/RNG shortfall
           const baseVortex = 15 - techSkill * 8;
           const rngJitter = (Math.random() - 0.35) * (10 - techSkill * 5);
           const vortexPct = Math.max(2, Math.min(35, Math.round(baseVortex + rngJitter)));
@@ -209,7 +209,6 @@ window.F1_SIM = (function () {
           const usableAir = Math.max(0, (incoming / 100) * (1 - vortexPct / 100));
           const localShare = (proj.alloc.local || 0) / 100;
 
-          // Iterative mastery bonus: repeated builds still generate extra downforce & efficiency
           myTeam.partBuildsCount[proj.partKey] = (myTeam.partBuildsCount[proj.partKey] || 0) + 1;
           const iterMult = 1 + Math.min(0.6, (myTeam.partBuildsCount[proj.partKey] - 1) * 0.12);
 
@@ -246,7 +245,7 @@ window.F1_SIM = (function () {
           state.hqLogs.unshift({ day: state.dayNumber, text: `[시설 완료] ${proj.label} Lv.${myTeam.facilities[proj.facKey]} 가동` });
         } else if (proj.kind === "engineer") {
           myTeam.engineerLv += 1;
-          state.hqLogs.unshift({ day: state.dayNumber, text: `[인력 완료] 수석 엔지니어 Lv.${myTeam.engineerLv} 취임 (와류·잉여무게 억제 및 개발 보너스 증가)` });
+          state.hqLogs.unshift({ day: state.dayNumber, text: `[인력 완료] 수석 엔지니어 Lv.${myTeam.engineerLv} 취임` });
         } else if (proj.kind === "driver") {
           const dr = state.drivers.find(d => d.code === proj.code);
           if (dr) {
@@ -307,9 +306,12 @@ window.F1_SIM = (function () {
 
       return {
         id: idx, code: d.code, name: d.name, teamId: team.id, teamName: team.name, color: team.color,
+        engineName: eng.name,
         pitBoxPos: team.pitBoxPos,
         pitCrewBonus: team.facilities.pit * 0.14,
         baseCarWeight: team.chassis.weightKg,
+        straightStat: Math.round(team.chassis.straight * 100),
+        cornerStat: Math.round(team.chassis.cornering * 100),
         drivability: team.chassis.drivability,
         consistency: d.consistency, battle: d.battle, adapt: d.adapt, tireMgmt: d.tireMgmt, reaction: d.reaction, defense: d.defense,
         straightMult: 0.94 + team.chassis.straight * 0.12 + (eng.power - 1) * 1.6 + team.engineUpgrades.power * 0.008,
@@ -353,7 +355,7 @@ window.F1_SIM = (function () {
     if (state.paused || state.raceFinished) return;
     const L = state.track.totalLen;
     const pitSpanMeters = ((state.track.pitOut - state.track.pitIn + 1) % 1) * L;
-    const pitLimiterSpeed = 22.2; // ~80 km/h pit lane limit
+    const pitLimiterSpeed = 22.2;
 
     if (state.startLightsTimer > 0) {
       state.startLightsTimer -= dt;
@@ -385,7 +387,6 @@ window.F1_SIM = (function () {
 
       if (car.launchDelay > 0) { car.launchDelay -= dt; car.speed = 0; continue; }
 
-      // Realistic 3-stage pitlane sequence: ENTERING (pit limiter) -> BOX (team garage) -> EXITING
       if (car.pitState !== "NONE") {
         if (car.pitState === "ENTERING") {
           car.speed += (pitLimiterSpeed - car.speed) * Math.min(1, 5.5 * dt);
@@ -486,7 +487,6 @@ window.F1_SIM = (function () {
       car.engineTemp += (targetTemp - car.engineTemp) * Math.min(1, 0.25 * dt);
       car.tyreTemp += ((cmp.optMin + 2 + heatOffset * 0.5) - car.tyreTemp) * Math.min(1, 0.2 * dt);
 
-      // Weight bonus: lighter chassis + lower fuel load improves acceleration & corner agility
       const totalMassKg = car.baseCarWeight + car.fuelKg;
       const massAdvantage = 1.0 + ((835 - totalMassKg) / 835) * 0.045;
 
