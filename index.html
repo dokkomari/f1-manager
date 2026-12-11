@@ -71,7 +71,7 @@
   </header>
 
   <!-- TITLE -->
-  <div id="scrTitle" class="view" style="display:flex; align-items:center; justify-content:center;">
+  <div id="scrTitle" class="view" style="align-items:center; justify-content:center;">
     <div class="card" style="width:390px; text-align:center; padding:24px;">
       <h2>F1 TEAM MANAGER 2026</h2>
       <p style="color:var(--mut); margin:10px 0 16px;">듀얼 드라이버 오더 · 타 팀 텔레메트리 · 개발 타임라인 · 통합 엔진/연료창</p>
@@ -367,7 +367,10 @@
     function showScreen(name) {
       state.screen = name;
       ["scrTitle", "scrTeam", "scrHq", "scrRnd", "scrDev", "scrWeekend", "scrRace"].forEach(id => {
-        document.getElementById(id).classList.toggle("hidden", id !== "scr" + name[0].toUpperCase() + name.slice(1));
+        const el = document.getElementById(id);
+        const isTarget = id === "scr" + name[0].toUpperCase() + name.slice(1);
+        el.classList.toggle("hidden", !isTarget);
+        if (id === "scrTitle") el.style.display = isTarget ? "flex" : "none";
       });
       const inHqArea = (name === "hq" || name === "rnd" || name === "dev");
       document.getElementById("hqNav").classList.toggle("hidden", !inHqArea);
