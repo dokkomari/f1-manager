@@ -1,5 +1,5 @@
 window.F1_DATA = {
-  SAVE_KEY: "f1_manager_v21_save",
+  SAVE_KEY: "f1_manager_v22_save",
   COMPOUNDS: {
     S: { code: "S", name: "Soft", grip: 1.024, wear: 1.35, targetLaps: 10, optMin: 95, optMax: 108, warm: 1.35, cliff: 0.18 },
     M: { code: "M", name: "Medium", grip: 1.005, wear: 1.00, targetLaps: 16, optMin: 88, optMax: 102, warm: 1.00, cliff: 0.16 },
