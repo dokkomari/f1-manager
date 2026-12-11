@@ -1,5 +1,5 @@
 window.F1_DATA = {
-  SAVE_KEY: "f1_manager_v20_save",
+  SAVE_KEY: "f1_manager_v21_save",
   COMPOUNDS: {
     S: { code: "S", name: "Soft", grip: 1.024, wear: 1.35, targetLaps: 10, optMin: 95, optMax: 108, warm: 1.35, cliff: 0.18 },
     M: { code: "M", name: "Medium", grip: 1.005, wear: 1.00, targetLaps: 16, optMin: 88, optMax: 102, warm: 1.00, cliff: 0.16 },
@@ -16,18 +16,9 @@ window.F1_DATA = {
     { key: "diffuser", name: "디퓨저", cost: 4.3, days: 11, downstream: ["rear_wing"] },
     { key: "rear_wing", name: "리어 윙", cost: 3.7, days: 10, downstream: [] }
   ],
-  UPGRADES: {
-    power: { name: "엔진 출력", cost: 5.2, days: 10, effect: "최고속도 +0.8%p" },
-    eff: { name: "연소 효율", cost: 4.5, days: 9, effect: "연료 효율 계수 +0.015" },
-    cool: { name: "라디에이터 코어", cost: 4.3, days: 9, effect: "엔진 냉각 계수 +0.020" },
-    louvre: { name: "엔진 커버 루버", cost: 3.6, days: 7, effect: "냉각 +0.025 / 직선 속도 −0.2%p" },
-    duct: { name: "냉각 덕트 최적화", cost: 4.8, days: 8, effect: "냉각 +0.012 / 직선 속도 +0.2%p" },
-    brake: { name: "브레이크 패키지", cost: 4.6, days: 9, effect: "제동 감속 +1.25 m/s²" }
-  },
   CIRCUITS: {
     suzuka: {
-      lengthM: 5807,
-      name: "스즈카 서킷", laps: 26, pitIn: 0.88, pitOut: 0.14, cornerDemand: 0.72,
+      name: "스즈카 서킷", laps: 26, pitIn: 0.86, pitOut: 0.14, cornerDemand: 0.72,
       pts: [
         [-380, 90, 17.5], [-160, 85, 17.0], [-40, 55, 13.0], [40, -10, 13.0], [120, -65, 11.5],
         [230, -35, 14.0], [340, 45, 15.0], [360, 175, 10.5], [230, 220, 14.0], [90, 160, 14.0],
@@ -35,8 +26,7 @@ window.F1_DATA = {
       ]
     },
     spa: {
-      lengthM: 7004,
-      name: "스파-프랑코르샹", laps: 22, pitIn: 0.86, pitOut: 0.15, cornerDemand: 0.62,
+      name: "스파-프랑코르샹", laps: 22, pitIn: 0.85, pitOut: 0.15, cornerDemand: 0.62,
       pts: [
         [-360, 120, 18.0], [-250, 150, 11.5], [-180, 60, 13.0], [-120, -130, 18.5], [80, -150, 18.5],
         [260, -120, 12.0], [350, -30, 14.0], [320, 110, 13.0], [160, 170, 15.0], [-20, 130, 16.5],
@@ -44,16 +34,14 @@ window.F1_DATA = {
       ]
     },
     monza: {
-      lengthM: 5793,
-      name: "몬자 서킷", laps: 28, pitIn: 0.87, pitOut: 0.15, cornerDemand: 0.36,
+      name: "몬자 서킷", laps: 28, pitIn: 0.86, pitOut: 0.15, cornerDemand: 0.36,
       pts: [
         [-380, -130, 18.5], [-80, -130, 18.5], [210, -130, 17.5], [330, -90, 10.0], [355, 40, 16.5],
         [270, 180, 13.0], [90, 210, 16.5], [-100, 195, 10.5], [-280, 140, 15.5], [-380, 10, 17.5]
       ]
     },
     monaco: {
-      lengthM: 3337,
-      name: "몬테카를로 시가지", laps: 32, pitIn: 0.89, pitOut: 0.12, cornerDemand: 0.84,
+      name: "몬테카를로 시가지", laps: 32, pitIn: 0.88, pitOut: 0.12, cornerDemand: 0.84,
       pts: [
         [-310, 90, 13.0], [-260, -40, 9.5], [-140, -140, 10.0], [30, -150, 11.0], [190, -100, 9.0],
         [310, -20, 9.5], [290, 110, 12.5], [130, 150, 9.5], [-30, 120, 10.0], [-170, 175, 9.0], [-290, 140, 10.5]
