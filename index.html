@@ -409,13 +409,31 @@
       showScreen("hq");
     };
 
+   function renderTeamSelect() {
+      const box = document.getElementById("teamList");
+      if (!box) return;
+      box.innerHTML = D.TEAMS_RAW.map(t => {
+        const selected = t[0] === state.myTeamId;
+        return `
+          <div class="card" style="cursor:pointer; border-color:${selected ? 'var(--cyan)' : 'var(--bd)'}; background:${selected ? '#192638' : 'var(--panel)'}" onclick="pickTeam('${t[0]}')">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <b style="color:${t[2]}"><span class="dot" style="background:${t[2]}"></span>${t[1]}</b>
+              <span style="font-size:10px; color:${selected ? 'var(--cyan)' : 'var(--mut)'};">${selected ? '선택됨' : '선택'}</span>
+            </div>
+            <div style="margin-top:6px; font-size:11px; color:var(--mut);">예산 $${t[4]}M · 직선 ${Math.round(t[5]*100)} / 코너 ${Math.round(t[6]*100)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.pickTeam = teamId => {
+      state.myTeamId = teamId;
+      renderTeamSelect();
+    };
+
     document.getElementById("btnNewGame").onclick = () => {
       state = S.buildInitialState();
-      document.getElementById("teamList").innerHTML = D.TEAMS_RAW.map(t => `
-        <div class="card" style="cursor:pointer; border-color:${t[0]===state.myTeamId?'var(--cyan)':'var(--bd)'}" onclick="state.myTeamId='${t[0]}';document.getElementById('btnNewGame').onclick();">
-          <b style="color:${t[2]}">${t[1]}</b><div>예산 $${t[4]}M · 직선 ${Math.round(t[5]*100)} / 코너 ${Math.round(t[6]*100)}</div>
-        </div>
-      `).join("");
+      renderTeamSelect();
       showScreen("team");
     };
 
